@@ -152,7 +152,7 @@ code{background:#0b0e14;padding:1px 4px;border-radius:4px}
 
 <script>
 "use strict";
-const APP_VERSION="20261129180307";
+const APP_VERSION="20261129180355";
 // self-update: iOS home-screen apps keep old copies; check version.json and reload when it changed
 async function checkUpdate(){
   try{
@@ -274,18 +274,30 @@ async function tfetch(url,ms=12000){
   try{return await fetch(url,{signal:ac.signal})}finally{clearTimeout(t)}
 }
 async function fetchModel(m,p){
+  let retried429=false, continue429=false;
   for(const id of m.ids){
+   for(let attempt=0;attempt<2;attempt++){ continue429=false;
     for(const vars of [VARS,VARS_CORE]){        // if the API rejects an optional variable, retry with the core set
       try{
         const r=await tfetch(fUrl(id,p,vars)); let j=null; try{j=await r.json()}catch(e){}
-        if(!r.ok||!j||j.error){lastErr=`${m.label}: HTTP ${r.status}${j&&j.reason?" – "+j.reason:""}`; if(r.status===429){limitHit=true; return null} if(r.status===400) continue; break}
+        if(!r.ok||!j||j.error){lastErr=`${m.label}: HTTP ${r.status}${j&&j.reason?" – "+j.reason:""}`; if(r.status===429){const conc=/concurrent/i.test(j&&j.reason||"");
+          if(conc&&!retried429){retried429=true; await new Promise(z=>setTimeout(z,1500+Math.random()*1500)); continue429=true; break}
+          limitHit=!conc; return null} if(r.status===400) continue; break}
         if(!j.hourly) break;
         const cc=j.hourly.cloud_cover||[]; if(!cc.some(nn)){lastErr=`${m.label}: no data for this location`; break}
         return {m,id,j};
       }catch(e){lastErr=e.name==="AbortError"?`${m.label}: no answer within 12 s (server slow or down)`:`network error (${e.message||"request blocked or offline"})`; break}
     }
+    if(!continue429) break;           // only repeat this model id after a 'concurrent' 429
+   }
   }
   return null;
+}
+// run tasks with limited parallelism (Open-Meteo refuses too many concurrent requests per address)
+async function pool(tasks,limit=2){
+  const out=new Array(tasks.length); let i=0;
+  await Promise.all(Array.from({length:limit},async()=>{while(i<tasks.length){const k=i++; out[k]=await tasks[k]()}}));
+  return out;
 }
 async function fetchAQ(p){
   try{
@@ -369,7 +381,7 @@ async function load(force=false){
      const fresh=Date.now()-c.ts<15*60e3, when=new Date(c.ts).toLocaleTimeString([], {hour:"2-digit",minute:"2-digit"});
      if(okc.length){try{build(okc,c.aq,null,p,fresh&&!force?`Updated ${when} · ${okc.length}/${MODELS.length} models · tap ↻ for newer`:`Saved forecast from ${when} · updating…`)}catch(e){}
        if(fresh&&!force) return;}}}   // fresh enough: don't spend Open-Meteo calls
-  const grab=()=>Promise.all([Promise.all(MODELS.map(m=>fetchModel(m,p))),fetchAQ(p)]);
+  const grab=async()=>{const r=await pool([...MODELS.map(m=>()=>fetchModel(m,p)),()=>fetchAQ(p)],2);return [r.slice(0,MODELS.length),r[MODELS.length]]};
   let [res,aq]=await grab(), ok=res.filter(Boolean), stale=null;
   if(!ok.length&&!limitHit){setStatus("No answer from the forecast server, retrying…");await new Promise(r=>setTimeout(r,4000));[res,aq]=await grab();ok=res.filter(Boolean)}
   const ck="cache."+p.lat.toFixed(2)+","+p.lon.toFixed(2);
