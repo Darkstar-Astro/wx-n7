@@ -121,6 +121,7 @@ code{background:#0b0e14;padding:1px 4px;border-radius:4px}
       <p><b>Transparency (0–100).</b> <code>100 − 0.6·high cloud − 1.2·max(0, RH₂ₘ−70) − 0.3·max(0, RH₇₀₀−60) − 80·AOD</code>. High cloud is penalised because thin cirrus ruins transparency even when the total cloud figure looks low. Low and mid cloud already count in the cloud rows.</p>
       <p><b>Confidence</b> per night: high within ~30 h, medium up to ~54 h, low beyond that. It drops a step when the models disagree on cloud (spread &gt;12%), two steps when they disagree strongly (&gt;25%), and one step if fewer than 3 models loaded. "Partial" means the forecast data ends during that night.</p>
       <p><b>Mist/low-cloud risk</b> is added to the verdict only when everything lines up: humidity ≥95%, temperature within 1 °C of the dew point, wind under 2 m/s and a clear sky (so the ground cools). It is deliberately strict, so it should appear rarely.</p>
+      <p><b>Data use.</b> A forecast younger than 15 minutes is reused instead of fetched again (↻ forces a refresh); Open-Meteo's free limit is counted per internet address, which mobile users share. If the server doesn't answer, the last saved forecast (up to 3 days old) is shown.</p>
       <p><b>Fog.</b> Uses the model visibility where a model gives it (under 1 km is high risk, under 2 km elevated). Otherwise, a temperature − dew point spread of 0.5 °C or less with wind under 3 m/s counts as high risk. The page shows the median across models.</p>
       <p><b>Transparency scale.</b> 5 Excellent (≥80), 4 Good (65–79), 3 Average (50–64), 2 Poor (35–49), 1 Bad (&lt;35), from the 0–100 formula above.</p>
       <p><b>Dew.</b> Temperature − dew point at 2 m: under 1.5 °C means high dew risk, under 3 °C moderate.</p>
@@ -151,7 +152,7 @@ code{background:#0b0e14;padding:1px 4px;border-radius:4px}
 
 <script>
 "use strict";
-const APP_VERSION="20261126103354";
+const APP_VERSION="20261129180307";
 // self-update: iOS home-screen apps keep old copies; check version.json and reload when it changed
 async function checkUpdate(){
   try{
@@ -262,7 +263,7 @@ function moonInfo(ms,lat,lon){
 // ---------- fetching ----------
 const VARS_CORE=["cloud_cover","cloud_cover_low","cloud_cover_mid","cloud_cover_high","relative_humidity_2m","dew_point_2m",
   "temperature_2m","wind_speed_10m","wind_gusts_10m","precipitation"];
-let lastErr="";
+let lastErr="", limitHit=false;
 function fUrl(id,p,vars=VARS){
   return `https://api.open-meteo.com/v1/forecast?latitude=${(+p.lat).toFixed(4)}&longitude=${(+p.lon).toFixed(4)}&hourly=${vars.join(",")}`+
          `&models=${id}&forecast_days=4&past_hours=12&timezone=auto&wind_speed_unit=ms`;
@@ -277,7 +278,7 @@ async function fetchModel(m,p){
     for(const vars of [VARS,VARS_CORE]){        // if the API rejects an optional variable, retry with the core set
       try{
         const r=await tfetch(fUrl(id,p,vars)); let j=null; try{j=await r.json()}catch(e){}
-        if(!r.ok||!j||j.error){lastErr=`${m.label}: HTTP ${r.status}${j&&j.reason?" – "+j.reason:""}`; if(r.status===400) continue; break}
+        if(!r.ok||!j||j.error){lastErr=`${m.label}: HTTP ${r.status}${j&&j.reason?" – "+j.reason:""}`; if(r.status===429){limitHit=true; return null} if(r.status===400) continue; break}
         if(!j.hourly) break;
         const cc=j.hourly.cloud_cover||[]; if(!cc.some(nn)){lastErr=`${m.label}: no data for this location`; break}
         return {m,id,j};
@@ -355,24 +356,27 @@ function score(c){
 
 // ---------- build ----------
 let loadSeq=0;
-async function load(){
+async function load(force=false){
   const p=presets[cur]; selIdx=null;
   document.getElementById("locname").textContent=p.name;
   document.getElementById("loccoord").textContent=`${p.lat.toFixed(3)}°, ${p.lon.toFixed(3)}° · site SQM ${p.sqm} (Bortle ${bortle(p.sqm)})`;
   const seq=++loadSeq;
   setStatus("Fetching models…");
-  lastErr="";
+  lastErr=""; limitHit=false;
   // show the saved forecast immediately, then replace it when fresh data arrives
   {const c=store.get("cache."+p.lat.toFixed(2)+","+p.lon.toFixed(2),null);
-   if(c&&Date.now()-c.ts<36*3600e3){const okc=c.ok.map(o=>({m:MODELS.find(m=>m.key===o.k),id:o.id,j:o.j})).filter(o=>o.m);
-     if(okc.length){try{build(okc,c.aq,null,p,`Saved forecast from ${new Date(c.ts).toLocaleTimeString([], {hour:"2-digit",minute:"2-digit"})} · updating…`)}catch(e){}}}}
+   if(c&&Date.now()-c.ts<72*3600e3){const okc=c.ok.map(o=>({m:MODELS.find(m=>m.key===o.k),id:o.id,j:o.j})).filter(o=>o.m);
+     const fresh=Date.now()-c.ts<15*60e3, when=new Date(c.ts).toLocaleTimeString([], {hour:"2-digit",minute:"2-digit"});
+     if(okc.length){try{build(okc,c.aq,null,p,fresh&&!force?`Updated ${when} · ${okc.length}/${MODELS.length} models · tap ↻ for newer`:`Saved forecast from ${when} · updating…`)}catch(e){}
+       if(fresh&&!force) return;}}}   // fresh enough: don't spend Open-Meteo calls
   const grab=()=>Promise.all([Promise.all(MODELS.map(m=>fetchModel(m,p))),fetchAQ(p)]);
   let [res,aq]=await grab(), ok=res.filter(Boolean), stale=null;
-  if(!ok.length){setStatus("No answer from the forecast server, retrying…");await new Promise(r=>setTimeout(r,4000));[res,aq]=await grab();ok=res.filter(Boolean)}
+  if(!ok.length&&!limitHit){setStatus("No answer from the forecast server, retrying…");await new Promise(r=>setTimeout(r,4000));[res,aq]=await grab();ok=res.filter(Boolean)}
   const ck="cache."+p.lat.toFixed(2)+","+p.lon.toFixed(2);
   if(ok.length){store.set(ck,{ts:Date.now(),aq,ok:ok.map(o=>({k:o.m.key,id:o.id,j:o.j}))})}
   else{const c=store.get(ck,null);
-    if(c&&Date.now()-c.ts<36*3600e3){ok=c.ok.map(o=>({m:MODELS.find(m=>m.key===o.k),id:o.id,j:o.j})).filter(o=>o.m);aq=c.aq;stale=c.ts}
+    if(c&&Date.now()-c.ts<72*3600e3){ok=c.ok.map(o=>({m:MODELS.find(m=>m.key===o.k),id:o.id,j:o.j})).filter(o=>o.m);aq=c.aq;stale=c.ts}
+    if(!ok.length&&limitHit){setStatus(`<span class="err">Open-Meteo limit reached for your internet connection (on mobile data the address is shared with many users). Try Wi-Fi ↔ 4G, or wait a while.<br><small>Details: ${lastErr}</small></span>`);return}
     if(!ok.length){setStatus(`<span class="err">The forecast server (Open-Meteo) isn't answering right now, and there is no recent saved forecast. Check your connection and tap ↻ in a few minutes.<br><small>Details: ${lastErr||"unknown"} · ${(+p.lat).toFixed(3)}, ${(+p.lon).toFixed(3)}</small></span>`);return}}
   if(seq!==loadSeq) return;            // user switched site meanwhile
   build(ok,aq,stale,p);
@@ -424,7 +428,7 @@ function build(ok,aq,stale,p,note){
   });
   const ts=new Date().toLocaleTimeString([], {hour:"2-digit",minute:"2-digit"});
   if(note) setStatus(note);
-  else if(stale) setStatus(`<span style="color:#d9a640">⚠ Forecast server not answering: showing saved forecast from ${new Date(stale).toLocaleString([], {weekday:"short",hour:"2-digit",minute:"2-digit"})}. Tap ↻ to retry.</span>`);
+  else if(stale) setStatus(`<span style="color:#d9a640">⚠ ${limitHit?"Open-Meteo limit reached for your connection (try Wi-Fi ↔ 4G)":"Forecast server not answering"}: showing saved forecast from ${new Date(stale).toLocaleString([], {weekday:"short",hour:"2-digit",minute:"2-digit"})}. Tap ↻ to retry.</span>`);
   else setStatus(`Updated ${ts} · ${ok.length}/${MODELS.length} models · CAMS aerosols ${aq?"✓":"✗"}`);
   renderTonight(); renderNights(); renderGrid(); renderTrend();
 }
@@ -799,7 +803,7 @@ document.getElementById("btnLocate").onclick=()=>{
 };
 document.getElementById("btnNight").onclick=()=>{nightOnly=!nightOnly;store.set("nightOnly",nightOnly);renderGrid()};
 document.getElementById("btnRed").onclick=()=>{red=!red;store.set("red",red);document.body.classList.toggle("red",red)};
-document.getElementById("btnReload").onclick=load;
+document.getElementById("btnReload").onclick=()=>load(true);
 {const tb=document.getElementById("trendBox");tb.open=store.get("trendOpen",false);tb.addEventListener("toggle",()=>store.set("trendOpen",tb.open));}
 {const lg=document.getElementById("legend");const show=v=>{lg.style.display=v?"block":"none";store.set("legend",v)};show(store.get("legend",false));
  document.getElementById("btnLegend").onclick=()=>show(lg.style.display==="none");}
