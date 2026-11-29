@@ -152,7 +152,7 @@ code{background:#0b0e14;padding:1px 4px;border-radius:4px}
 
 <script>
 "use strict";
-const APP_VERSION="20261129180823";
+const APP_VERSION="20261129180858";
 // self-update: iOS home-screen apps keep old copies; check version.json and reload when it changed
 async function checkUpdate(){
   try{
@@ -822,7 +822,9 @@ document.getElementById("btnReload").onclick=()=>load(true);
 {const lg=document.getElementById("legend");const show=v=>{lg.style.display=v?"block":"none";store.set("legend",v)};show(store.get("legend",false));
  document.getElementById("btnLegend").onclick=()=>show(lg.style.display==="none");}
 document.body.classList.toggle("red",red);
-fillPresets(); load();
+// a deliberate browser refresh (pull-to-refresh) counts as "give me fresh data", like ↻
+const navType=(performance.getEntriesByType&&performance.getEntriesByType("navigation")[0]||{}).type;
+fillPresets(); load(navType==="reload");
 </script>
 </body>
 </html>
