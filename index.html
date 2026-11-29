@@ -152,7 +152,7 @@ code{background:#0b0e14;padding:1px 4px;border-radius:4px}
 
 <script>
 "use strict";
-const APP_VERSION="20261129180355";
+const APP_VERSION="20261129180614";
 // self-update: iOS home-screen apps keep old copies; check version.json and reload when it changed
 async function checkUpdate(){
   try{
@@ -266,7 +266,7 @@ const VARS_CORE=["cloud_cover","cloud_cover_low","cloud_cover_mid","cloud_cover_
 let lastErr="", limitHit=false;
 function fUrl(id,p,vars=VARS){
   return `https://api.open-meteo.com/v1/forecast?latitude=${(+p.lat).toFixed(4)}&longitude=${(+p.lon).toFixed(4)}&hourly=${vars.join(",")}`+
-         `&models=${id}&forecast_days=4&past_hours=12&timezone=auto&wind_speed_unit=ms`;
+         `&models=${id}&forecast_days=5&past_hours=12&timezone=auto&wind_speed_unit=ms`;
 }
 // fetch with a hard timeout: a hanging server must count as a failure, so retry/fallback can kick in
 async function tfetch(url,ms=12000){
@@ -301,7 +301,7 @@ async function pool(tasks,limit=2){
 }
 async function fetchAQ(p){
   try{
-    const r=await tfetch(`https://air-quality-api.open-meteo.com/v1/air-quality?latitude=${p.lat}&longitude=${p.lon}&hourly=aerosol_optical_depth,dust&forecast_days=4&timezone=auto`);
+    const r=await tfetch(`https://air-quality-api.open-meteo.com/v1/air-quality?latitude=${p.lat}&longitude=${p.lon}&hourly=aerosol_optical_depth,dust&forecast_days=5&timezone=auto`);
     if(!r.ok) return null; const j=await r.json(); return j.hourly?j:null;
   }catch(e){return null}
 }
