@@ -153,7 +153,7 @@ code{background:#0b0e14;padding:1px 4px;border-radius:4px}
 
 <script>
 "use strict";
-const APP_VERSION="20261130182634";
+const APP_VERSION="20261201052611";
 // self-update: iOS home-screen apps keep old copies; check version.json and reload when it changed
 async function checkUpdate(){
   try{
@@ -591,6 +591,10 @@ function renderTrend(){
     `<button id="btnPast" class="small" style="padding:3px 9px;margin-top:4px">${showPast?"Hide last 12 h":"Show last 12 h"}</button>`;
   document.getElementById("btnPast").onclick=()=>{showPast=!showPast;store.set("trendPast",showPast);renderTrend()};
 }
+function eveningOf(night){
+  const t=night[0].t, d=t.slice(0,10);
+  return +t.slice(11,13)<12?new Date(Date.parse(d+"T12:00Z")-86400e3).toISOString().slice(0,10):d;
+}
 function renderNights(){
   const el=document.getElementById("nights"),p=presets[cur],bl=nightBlocks();
   if(!bl.length){el.innerHTML="";return}
@@ -598,7 +602,7 @@ function renderNights(){
     const night=H.slice(b.s,b.e+1),best=bestRun(night),maxS=Math.max(...night.map(h=>h.c.score??0));
     const v=best&&best.b-best.a+1<2?["maybe","⚠️",`${night[best.a].t.slice(11,13)}h?`]:best?["go","✅",`${night[best.a].t.slice(11,13)}–${endHH(night[best.b].t).slice(0,2)}h`]:maxS>=40?["maybe","⚠️","gaps"]:["no","❌","cloudy"];
     const m=moonInfo(night[0].utc,p.lat,p.lon);
-    const d=new Date(night[0].t.slice(0,10)+"T12:00Z").toLocaleDateString([], {weekday:"short",day:"numeric",timeZone:"UTC"});
+    const d=new Date(eveningOf(night)+"T12:00Z").toLocaleDateString([], {weekday:"short",day:"numeric",timeZone:"UTC"});
     const cf=nightConf(b);
     return `<button class="nchip ${v[0]}${k===nightSel?" on":""} cf${cf.c}" data-n="${k}"><b>${d}</b><span>${v[1]} ${v[2]}</span><span class="mut">${moonSVG(m.illum,m.waxing,14)} ${Math.round(m.illum*100)}%</span><span class="conf">${cf.dots}${cf.partial?" partial":""}</span></button>`;
   }).join("");
@@ -617,7 +621,8 @@ function renderTonight(){
   const off=(Date.parse(H[0].t+":00Z")-H[0].utc);
   const fmt=ms=>ms==null?"–":new Date(ms+off).toISOString().slice(11,16);
   const n0ms=night[0].utc-3600e3, n1ms=night[night.length-1].utc+3600e3;
-  const dusk=findCross(night[0].utc-8*3600e3,night[0].utc+3*3600e3,-18), dawn=findCross(night[night.length-1].utc-3*3600e3,night[night.length-1].utc+14*3600e3,-18);
+  const noonL=Date.parse(eveningOf(night)+"T12:00:00Z")-off;           // local noon of the evening date, in UTC ms
+  const dusk=findCross(noonL,noonL+14*3600e3,-18), dawn=findCross(noonL+12*3600e3,noonL+26*3600e3,-18);
   // moon events within night
   let mtxt="", prevUp=null, events=[];
   for(let ms=night[0].utc;ms<=night[night.length-1].utc;ms+=6e5){
@@ -675,7 +680,7 @@ function renderTonight(){
   const minSp=Math.min(...night.map(h=>h.c.spread).filter(nn));
   const dewTxt=!isFinite(minSp)?"–":minSp<1.5?"high":minSp<3?"moderate":"low";
   const seeing=M("seeing");
-  const nightDate=new Date(night[0].utc+off).toISOString().slice(0,10);
+  const nightDate=eveningOf(night);
   el.innerHTML=`
     <div class="mut small">Night of ${nightDate} · astro dark ${fmt(dusk)}–${fmt(dawn)}</div>
     <div class="moonrow">
