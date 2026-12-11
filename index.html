@@ -153,7 +153,7 @@ code{background:#0b0e14;padding:1px 4px;border-radius:4px}
 
 <script>
 "use strict";
-const APP_VERSION="20261201052611";
+const APP_VERSION="20261211215223";
 // self-update: iOS home-screen apps keep old copies; check version.json and reload when it changed
 async function checkUpdate(){
   try{
@@ -496,7 +496,19 @@ const QUIP_NO=[
  "Your mirror is cooling down for nothing.",
  "Buy more gear, that'll fix it. It never fixes it.",
  "Bloody hell, not again.",
- "Only thing you're collimating tonight is the sofa cushions."
+ "Only thing you're collimating tonight is the sofa cushions.",
+ "Your telescope called. It's filing for neglect.",
+ "Cloud deck so thick you could land a plane on it.",
+ "Even the moon can't be arsed tonight.",
+ "Go stare at a ceiling lamp. Same experience.",
+ "Perfect night to buy more gear you won't use either.",
+ "The only thing rising tonight is your blood pressure.",
+ "Overcast, damp and miserable. Peak Belgium.",
+ "Your star charts are officially coasters now.",
+ "Seeing: 0/5. Mood: also 0/5.",
+ "The weather is taking the piss again.",
+ "Nope. Nope. Absolutely nope.",
+ "Cancel the session, open a beer."
 ];
 const QUIP_GO=[
  "Clear skies. Now watch the neighbour switch on his floodlight.",
@@ -513,7 +525,13 @@ const QUIP_GO=[
  "Clear skies. The mount will refuse to align anyway.",
  "Great night for it. Terrible night for your sleep schedule.",
  "The clouds are on a break. Use it, you lazy sod.",
- "Finally. Now where the hell did you put the red torch?"
+ "Finally. Now where the hell did you put the red torch?",
+ "Clear sky and you're staring at your phone? Pathetic.",
+ "Go now, before Belgium notices.",
+ "Rare event alert: actual stars.",
+ "All excuses cancelled due to clear skies.",
+ "Wake the Dob. It's been sulking for weeks.",
+ "Enjoy it. The clouds are just reloading."
 ];
 const QUIP_MAYBE=[
  "Gaps possible. So is disappointment.",
@@ -530,7 +548,13 @@ const QUIP_MAYBE=[
  "Worth a look. Not worth hauling the Dob out.",
  "Go on then, but don't come crying to me.",
  "Clear for exactly as long as it takes to set up.",
- "Polar align, and in roll the clouds. Classic."
+ "Polar align, and in roll the clouds. Classic.",
+ "Half clear, half crap. Choose wisely.",
+ "Sucker holes: astronomy's version of clickbait.",
+ "Point fast, swear faster.",
+ "It might clear. Your patience won't.",
+ "Dob out, Dob in, Dob out, Dob in...",
+ "Gamble night. The house usually wins."
 ];
 function quip(list,key){let h=0;for(const ch of key)h=(h*31+ch.charCodeAt(0))>>>0;return list[h%list.length]}
 // ---------- tonight summary ----------
