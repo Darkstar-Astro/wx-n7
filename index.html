@@ -119,7 +119,6 @@ code{background:#0b0e14;padding:1px 4px;border-radius:4px}
       with <code>jet = max(wind 200 hPa, 250 hPa)</code>, <code>shear = |wind 500 − wind 850 hPa|</code> and <code>gust</code> the 10 m gust, all in m/s. It is calibrated loosely to Benelux experience (jet stream above ~30 m/s ≈ poor seeing). It does not account for local ground-layer or tube/mirror effects. Use it for relative ranking between nights, not as an absolute FWHM.</p>
       <p><b>Seeing scale.</b> 5 Excellent (&lt;1.2″), 4 Good (1.2–1.7″), 3 Average (1.7–2.3″), 2 Poor (2.3–3″), 1 Bad (&gt;3″). The arcsecond value is the estimated star blur. Typical good nights in Belgium are 3–4.</p>
       <p><b>Transparency (0–100).</b> <code>100 − 0.6·high cloud − 1.2·max(0, RH₂ₘ−70) − 0.3·max(0, RH₇₀₀−60) − 80·AOD</code>. High cloud is penalised because thin cirrus ruins transparency even when the total cloud figure looks low. Low and mid cloud already count in the cloud rows.</p>
-      <p><b>Daytime.</b> The daytime note looks at cloud only: clear means effective cloud ≤20% for at least 2 hours.</p>
       <p><b>Confidence</b> per night: high within ~30 h, medium up to ~54 h, low beyond that. It drops a step when the models disagree on cloud (spread &gt;12%), two steps when they disagree strongly (&gt;25%), and one step if fewer than 3 models loaded. "Partial" means the forecast data ends during that night.</p>
       <p><b>Mist/low-cloud risk</b> is added to the verdict only when everything lines up: humidity ≥95%, temperature within 1 °C of the dew point, wind under 2 m/s and a clear sky (so the ground cools). It is deliberately strict, so it should appear rarely.</p>
       <p><b>Data use.</b> A forecast younger than 15 minutes is reused instead of fetched again (↻ forces a refresh); Open-Meteo's free limit is counted per internet address, which mobile users share. If the server doesn't answer, the last saved forecast (up to 3 days old) is shown.</p>
@@ -154,7 +153,7 @@ code{background:#0b0e14;padding:1px 4px;border-radius:4px}
 
 <script>
 "use strict";
-const APP_VERSION="20261224191044";
+const APP_VERSION="20261224191247";
 // self-update: iOS home-screen apps keep old copies; check version.json and reload when it changed
 async function checkUpdate(){
   try{
@@ -619,25 +618,16 @@ function renderTrend(){
 }
 // sun info for the card header: the day before the selected night, or the day after it once that sun has set
 const hm=m=>Math.floor(m/60)+"h"+String(m%60).padStart(2,"0");
-function sunInfo(evening){
+function sunTimes(evening){
   const p=presets[cur], off=Date.parse(H[0].t+":00Z")-H[0].utc, now=Date.now();
   const iso=ms=>new Date(ms+off).toISOString(), f=ms=>iso(ms).slice(11,16);
   const riseSet=d=>{const m0=Date.parse(d+"T00:00:00Z")-off;let up=null,dn=null;
     for(let ms=m0;ms<m0+24*3600e3;ms+=6e4){const u=sunAlt(ms,p.lat,p.lon)>-0.83;if(u&&up==null)up=ms;if(!u&&up!=null&&dn==null)dn=ms} return {up,dn}};
   let date=evening, {up,dn}=riseSet(date);
   if(dn!=null&&dn<now){date=new Date(Date.parse(date+"T12:00Z")+86400e3).toISOString().slice(0,10);({up,dn}=riseSet(date))}
-  if(up==null||dn==null) return {times:"",sky:""};
-  const today=iso(now).slice(0,10), tmrw=iso(now+86400e3).slice(0,10), min=Math.round((dn-up)/6e4);
-  const name=date===today?"Today":date===tmrw?"Tomorrow":new Date(date+"T12:00Z").toLocaleDateString([], {weekday:"short",day:"numeric",timeZone:"UTC"});
-  // daytime cloud in a few words (cloud only)
-  const day=H.filter(h=>h.t.slice(0,10)===date&&h.sun>0), eff=h=>h.c.cceff??h.c.cc;
-  let best=null,run=null;
-  day.forEach((h,i)=>{if(nn(eff(h))&&eff(h)<=20){run=run?{a:run.a,b:i}:{a:i,b:i};if(!best||run.b-run.a>best.b-best.a)best=run}else run=null});
-  const vals=day.map(eff).filter(nn), low=vals.length?Math.min(...vals):null;
-  const lvl=best?(best.b>best.a?2:1):nn(low)&&low<=60?1:0;
-  const txt=best?(best.b>best.a?"clear ":"short clear spell ")+day[best.a].t.slice(11)+"–"+endHH(day[best.b].t):!nn(low)?"":low<=60?"broken cloud":"cloudy";
-  return {times:`Sun ${f(up)}–${f(dn)} (${hm(min)}) · `,
-    sky:txt?` · ${name} daytime: <span style="color:${["#e58f98","#e3b552","#8fe0ad"][lvl]}">${txt}</span>`:""};
+  if(up==null||dn==null) return "";
+  const min=Math.round((dn-up)/6e4);
+  return `Sun ${f(up)}–${f(dn)} (${hm(min)}) · `;
 }
 function eveningOf(night){
   const t=night[0].t, d=t.slice(0,10);
@@ -728,9 +718,9 @@ function renderTonight(){
   const minSp=Math.min(...night.map(h=>h.c.spread).filter(nn));
   const dewTxt=!isFinite(minSp)?"–":minSp<1.5?"high":minSp<3?"moderate":"low";
   const seeing=M("seeing");
-  const nightDate=eveningOf(night), sun=sunInfo(nightDate);
+  const nightDate=eveningOf(night);
   el.innerHTML=`
-    <div class="mut small">Night of ${nightDate.slice(8)}/${nightDate.slice(5,7)}${sun.sky}<br>${sun.times}Dark ${fmt(dusk)}–${fmt(dawn)}${dusk!=null&&dawn!=null?` (${hm(Math.round((dawn-dusk)/6e4))})`:""}</div>
+    <div class="mut small">${sunTimes(nightDate)}Dark ${fmt(dusk)}–${fmt(dawn)}${dusk!=null&&dawn!=null?` (${hm(Math.round((dawn-dusk)/6e4))})`:""}</div>
     <div class="moonrow">
       ${moonSVG(mi.illum,mi.waxing)}
       <div><b>${Math.round(mi.illum*100)}% ${mi.waxing?"waxing":"waning"}</b> ${rsTxt}<br>
