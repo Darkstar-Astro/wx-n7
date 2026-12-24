@@ -31,7 +31,7 @@ main{padding:12px;max-width:1400px;margin:0 auto}
 .moonrow{display:flex;gap:10px;align-items:center;margin:8px 0 4px;font-size:14px}
 .moonrow .ev{font-weight:650;margin-left:6px;white-space:nowrap}
 .moonrow .free{color:#9fc2ff;font-weight:600}
-.dayline{display:block;width:100%;text-align:left;font-size:13px;margin:0 0 10px;padding:7px 10px;border-left:3px solid #3a4558}
+.dayline{background:var(--panel);border:1px solid var(--line);border-radius:8px;font-size:13px;margin:0 0 10px;padding:7px 10px;border-left:3px solid #3a4558}
 .dayline:empty{display:none}.dayline.d2{border-left-color:#2a7f50}.dayline.d1{border-left-color:#94701f}.dayline.d0{border-left-color:#7a3a44}
 .nights{display:flex;gap:6px;overflow-x:auto;margin:0 0 10px;padding-bottom:2px}
 .nchip{flex:1 0 82px;display:flex;flex-direction:column;align-items:flex-start;gap:2px;padding:6px 8px;border-radius:10px;font-size:12px;text-align:left}
@@ -102,12 +102,12 @@ code{background:#0b0e14;padding:1px 4px;border-radius:4px}
 <main>
   <div id="status">Loading…</div>
   <div id="nights" class="nights"></div>
-  <button id="dayline" class="dayline"></button>
+  <div id="dayline" class="dayline"></div>
   <div class="card" id="tonight"></div>
   <details class="card" id="trendBox" style="padding:10px 12px"><summary>☁ Cloud graph</summary><div id="trend"></div></details>
-  <div class="row" style="margin:4px 0 6px;justify-content:space-between"><span class="row"><button id="btnLegend" class="small" style="padding:3px 9px">ⓘ Legend</button><button id="btnNight" class="small" style="padding:3px 9px" title="Table: night hours only / all 24 hours">🌙 Night</button></span><span class="mut small">👆 Tap an hour for details</span></div>
+  <div class="row" style="margin:4px 0 6px;justify-content:space-between"><span class="row"><button id="btnLegend" class="small" style="padding:3px 9px">ⓘ Legend</button></span><span class="mut small">👆 Tap an hour for details</span></div>
   <div id="legend" class="legend" style="margin:0 0 6px;display:none"><span class="sw3" style="background:#2a7f50"></span>good <span class="sw3" style="background:#94701f"></span>marginal <span class="sw3" style="background:#3a1d22;border-color:#7a3a44"></span>poor · seeing & transp. 5 = best · F/f fog · D/d dew <br>
-    Darkness: <span class="sw3" style="background:#6b5416"></span>day (☀) <span class="sw3" style="background:#000;border-color:#3a4558"></span>dark <span class="sw3" style="background:#1b2440"></span><span class="sw3" style="background:#3d4f7d;margin-left:0"></span>twilight (tw) · Moon: phase icon + direction when up, blank = down</div>
+    Darkness: <span class="sw3" style="background:#000;border-color:#3a4558"></span>dark <span class="sw3" style="background:#1b2440"></span><span class="sw3" style="background:#3d4f7d;margin-left:0"></span>twilight (tw) · Moon: phase icon + direction when up, blank = down</div>
   <div class="gridwrap"><table class="g" id="grid"></table></div>
   <div class="card small" id="detail" style="margin-top:8px"><span class="mut small">👆 Tap an hour in the table to see its details here.</span></div>
   <div class="card">
@@ -121,7 +121,7 @@ code{background:#0b0e14;padding:1px 4px;border-radius:4px}
       with <code>jet = max(wind 200 hPa, 250 hPa)</code>, <code>shear = |wind 500 − wind 850 hPa|</code> and <code>gust</code> the 10 m gust, all in m/s. It is calibrated loosely to Benelux experience (jet stream above ~30 m/s ≈ poor seeing). It does not account for local ground-layer or tube/mirror effects. Use it for relative ranking between nights, not as an absolute FWHM.</p>
       <p><b>Seeing scale.</b> 5 Excellent (&lt;1.2″), 4 Good (1.2–1.7″), 3 Average (1.7–2.3″), 2 Poor (2.3–3″), 1 Bad (&gt;3″). The arcsecond value is the estimated star blur. Typical good nights in Belgium are 3–4.</p>
       <p><b>Transparency (0–100).</b> <code>100 − 0.6·high cloud − 1.2·max(0, RH₂ₘ−70) − 0.3·max(0, RH₇₀₀−60) − 80·AOD</code>. High cloud is penalised because thin cirrus ruins transparency even when the total cloud figure looks low. Low and mid cloud already count in the cloud rows.</p>
-      <p><b>Daytime.</b> The daytime line looks at cloud only: clear means effective cloud ≤20% for at least 2 hours. Seeing stays blank by day, because the formula knows nothing about sun-heated ground and roofs.</p>
+      <p><b>Daytime.</b> The daytime line looks at cloud only: clear means effective cloud ≤20% for at least 2 hours.</p>
       <p><b>Confidence</b> per night: high within ~30 h, medium up to ~54 h, low beyond that. It drops a step when the models disagree on cloud (spread &gt;12%), two steps when they disagree strongly (&gt;25%), and one step if fewer than 3 models loaded. "Partial" means the forecast data ends during that night.</p>
       <p><b>Mist/low-cloud risk</b> is added to the verdict only when everything lines up: humidity ≥95%, temperature within 1 °C of the dew point, wind under 2 m/s and a clear sky (so the ground cools). It is deliberately strict, so it should appear rarely.</p>
       <p><b>Data use.</b> A forecast younger than 15 minutes is reused instead of fetched again (↻ forces a refresh); Open-Meteo's free limit is counted per internet address, which mobile users share. If the server doesn't answer, the last saved forecast (up to 3 days old) is shown.</p>
@@ -156,7 +156,7 @@ code{background:#0b0e14;padding:1px 4px;border-radius:4px}
 
 <script>
 "use strict";
-const APP_VERSION="20261224131906";
+const APP_VERSION="20261224152439";
 // self-update: iOS home-screen apps keep old copies; check version.json and reload when it changed
 async function checkUpdate(){
   try{
@@ -211,7 +211,7 @@ if(store.get("presetsVer",2)<5){ // Lesse -> 21.1 (lightpollutionmap.app: Bortle
 presets = presets.map(p=>p.name==="Home (set me)"?{name:"Aalst",lat:50.937,lon:4.040}:p)
   .map(p=>nn(p.sqm)?p:{...p,sqm:(DEFAULT_PRESETS.find(d=>d.name===p.name)||{sqm:19.5}).sqm});
 let cur = store.get("cur", 0); if(cur>=presets.length) cur=0;
-let nightOnly = store.get("nightOnly", true);
+const nightOnly = true;   // table shows night hours only; daytime is just the one-line summary
 let red = store.get("red", false);
 let G = [], H = [], loadedModels = [], selIdx = null, nightSel = 0, bestSet = new Set(), nowIdx = -1;
 
@@ -620,10 +620,9 @@ function renderTrend(){
   document.getElementById("btnPast").onclick=()=>{showPast=!showPast;store.set("trendPast",showPast);renderTrend()};
 }
 // one-line summary of the next daylight period (cloud only)
-let dayStart=null;
 function renderDay(){
   const el=document.getElementById("dayline"),p=presets[cur];
-  const s=H.findIndex(h=>h.sun>0); dayStart=s<0?null:s;
+  const s=H.findIndex(h=>h.sun>0);
   if(s<0){el.innerHTML="";return}
   let e=s; while(e+1<H.length&&H[e+1].sun>0) e++;
   const day=H.slice(s,e+1), off=Date.parse(H[0].t+":00Z")-H[0].utc, date=day[0].t.slice(0,10);
@@ -813,7 +812,6 @@ function renderGrid(){
   }
   html+="</tbody>";
   const g=document.getElementById("grid"); g.innerHTML=html;
-  document.getElementById("btnNight").textContent=nightOnly?"🌙 Night":"☀ 24 h";
 }
 document.getElementById("nights").addEventListener("click",e=>{
   const b=e.target.closest(".nchip"); if(!b) return;
@@ -871,12 +869,6 @@ document.getElementById("btnLocate").onclick=()=>{
     store.set("presets",presets);store.set("cur",cur);fillPresets();load();
   },err=>setStatus('<span class="err">Location refused or unavailable. Enter coordinates with ✎.</span>'),{timeout:15000});
 };
-document.getElementById("dayline").onclick=()=>{   // open the table on daytime hours
-  if(dayStart==null) return;
-  nightOnly=false; store.set("nightOnly",false); renderGrid();
-  const td=document.querySelector(`#grid td.cell[data-i="${dayStart}"]`); if(td) td.scrollIntoView({block:"center",inline:"center",behavior:"smooth"});
-};
-document.getElementById("btnNight").onclick=()=>{nightOnly=!nightOnly;store.set("nightOnly",nightOnly);renderGrid()};
 document.getElementById("btnRed").onclick=()=>{red=!red;store.set("red",red);document.body.classList.toggle("red",red)};
 document.getElementById("btnReload").onclick=()=>load(true);
 {const tb=document.getElementById("trendBox");tb.open=store.get("trendOpen",false);tb.addEventListener("toggle",()=>store.set("trendOpen",tb.open));}
