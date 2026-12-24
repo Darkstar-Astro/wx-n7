@@ -104,6 +104,7 @@ code{background:#0b0e14;padding:1px 4px;border-radius:4px}
   <details class="card" id="trendBox" style="padding:10px 12px"><summary>☁ Cloud graph</summary><div id="trend"></div></details>
   <div class="row" style="margin:4px 0 6px;justify-content:space-between"><span class="row"><button id="btnLegend" class="small" style="padding:3px 9px">ⓘ Legend</button></span><span class="mut small">👆 Tap an hour for details</span></div>
   <div id="legend" class="legend" style="margin:0 0 6px;display:none"><span class="sw3" style="background:#2a7f50"></span>good <span class="sw3" style="background:#94701f"></span>marginal <span class="sw3" style="background:#3a1d22;border-color:#7a3a44"></span>poor · seeing & transp. 5 = best · F/f fog · D/d dew <br>
+    ☀️ sunrise–sunset · 🌌 fully dark (sun 18° below horizon)<br>
     Darkness: <span class="sw3" style="background:#000;border-color:#3a4558"></span>dark <span class="sw3" style="background:#1b2440"></span><span class="sw3" style="background:#3d4f7d;margin-left:0"></span>twilight (tw) · Moon: phase icon + direction when up, blank = down</div>
   <div class="gridwrap"><table class="g" id="grid"></table></div>
   <div class="card small" id="detail" style="margin-top:8px"><span class="mut small">👆 Tap an hour in the table to see its details here.</span></div>
@@ -153,7 +154,7 @@ code{background:#0b0e14;padding:1px 4px;border-radius:4px}
 
 <script>
 "use strict";
-const APP_VERSION="20261224190937";
+const APP_VERSION="20261224191026";
 // self-update: iOS home-screen apps keep old copies; check version.json and reload when it changed
 async function checkUpdate(){
   try{
@@ -635,7 +636,7 @@ function sunInfo(evening){
   const vals=day.map(eff).filter(nn), low=vals.length?Math.min(...vals):null;
   const lvl=best?(best.b>best.a?2:1):nn(low)&&low<=60?1:0;
   const txt=best?(best.b>best.a?"clear ":"short clear spell ")+day[best.a].t.slice(11)+"–"+endHH(day[best.b].t):!nn(low)?"":low<=60?"broken cloud":"cloudy";
-  return {times:`☀ ${f(up)}–${f(dn)} (${hm(min)}) · `,
+  return {times:`☀️ ${f(up)}–${f(dn)} (${hm(min)}) · `,
     sky:txt?` · ${name} daytime: <span style="color:${["#e58f98","#e3b552","#8fe0ad"][lvl]}">${txt}</span>`:""};
 }
 function eveningOf(night){
@@ -729,7 +730,7 @@ function renderTonight(){
   const seeing=M("seeing");
   const nightDate=eveningOf(night), sun=sunInfo(nightDate);
   el.innerHTML=`
-    <div class="mut small">Night of ${nightDate.slice(8)}/${nightDate.slice(5,7)}${sun.sky}<br>${sun.times}dark ${fmt(dusk)}–${fmt(dawn)}${dusk!=null&&dawn!=null?` (${hm(Math.round((dawn-dusk)/6e4))})`:""}</div>
+    <div class="mut small">Night of ${nightDate.slice(8)}/${nightDate.slice(5,7)}${sun.sky}<br>${sun.times}🌌 ${fmt(dusk)}–${fmt(dawn)}${dusk!=null&&dawn!=null?` (${hm(Math.round((dawn-dusk)/6e4))})`:""}</div>
     <div class="moonrow">
       ${moonSVG(mi.illum,mi.waxing)}
       <div><b>${Math.round(mi.illum*100)}% ${mi.waxing?"waxing":"waning"}</b> ${rsTxt}<br>
