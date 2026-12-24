@@ -96,7 +96,6 @@ code{background:#0b0e14;padding:1px 4px;border-radius:4px}
   <select id="preset" title="Location"></select>
   <button id="btnLocate" title="Use my location">📍</button>
   <button id="btnEdit" title="Edit this location">✎ Edit</button>
-  <button id="btnNight" title="Table: night hours only / all 24 hours">🌙 Night</button>
   <button id="btnRed" title="Red-light mode">🔴</button>
   <button id="btnReload" title="Reload">↻</button>
 </header>
@@ -106,7 +105,7 @@ code{background:#0b0e14;padding:1px 4px;border-radius:4px}
   <button id="dayline" class="dayline"></button>
   <div class="card" id="tonight"></div>
   <details class="card" id="trendBox" style="padding:10px 12px"><summary>☁ Cloud graph</summary><div id="trend"></div></details>
-  <div class="row" style="margin:4px 0 6px;justify-content:space-between"><button id="btnLegend" class="small" style="padding:3px 9px">ⓘ Legend</button><span class="mut small">👆 Tap an hour for details</span></div>
+  <div class="row" style="margin:4px 0 6px;justify-content:space-between"><span class="row"><button id="btnLegend" class="small" style="padding:3px 9px">ⓘ Legend</button><button id="btnNight" class="small" style="padding:3px 9px" title="Table: night hours only / all 24 hours">🌙 Night</button></span><span class="mut small">👆 Tap an hour for details</span></div>
   <div id="legend" class="legend" style="margin:0 0 6px;display:none"><span class="sw3" style="background:#2a7f50"></span>good <span class="sw3" style="background:#94701f"></span>marginal <span class="sw3" style="background:#3a1d22;border-color:#7a3a44"></span>poor · seeing & transp. 5 = best · F/f fog · D/d dew <br>
     Darkness: <span class="sw3" style="background:#6b5416"></span>day (☀) <span class="sw3" style="background:#000;border-color:#3a4558"></span>dark <span class="sw3" style="background:#1b2440"></span><span class="sw3" style="background:#3d4f7d;margin-left:0"></span>twilight (tw) · Moon: phase icon + direction when up, blank = down</div>
   <div class="gridwrap"><table class="g" id="grid"></table></div>
@@ -157,7 +156,7 @@ code{background:#0b0e14;padding:1px 4px;border-radius:4px}
 
 <script>
 "use strict";
-const APP_VERSION="20261224115821";
+const APP_VERSION="20261224131906";
 // self-update: iOS home-screen apps keep old copies; check version.json and reload when it changed
 async function checkUpdate(){
   try{
