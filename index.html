@@ -124,7 +124,7 @@ code{background:#0b0e14;padding:1px 4px;border-radius:4px}
       with <code>jet = max(wind 200 hPa, 250 hPa)</code>, <code>shear = |wind 500 − wind 850 hPa|</code> and <code>gust</code> the 10 m gust, all in m/s. It is calibrated loosely to Benelux experience (jet stream above ~30 m/s ≈ poor seeing). It does not account for local ground-layer or tube/mirror effects. Use it for relative ranking between nights, not as an absolute FWHM.</p>
       <p><b>Seeing scale.</b> 5 Excellent (&lt;1.2″), 4 Good (1.2–1.7″), 3 Average (1.7–2.3″), 2 Poor (2.3–3″), 1 Bad (&gt;3″). The arcsecond value is the estimated star blur. Typical good nights in Belgium are 3–4.</p>
       <p><b>Transparency (0–100).</b> <code>100 − 0.6·high cloud − 1.2·max(0, RH₂ₘ−70) − 0.3·max(0, RH₇₀₀−60) − 80·AOD</code>. High cloud is penalised because thin cirrus ruins transparency even when the total cloud figure looks low. Low and mid cloud already count in the cloud rows.</p>
-      <p><b>Sky log.</b> "What do you see now?" saves your answer next to each model's low/mid/high cloud for that hour, on this device only. Enough entries show which models do best at a site, so they can be given more weight.</p>
+      <p><b>Sky log.</b> "What do you see now?" saves your answer next to each model's low/mid/high cloud for that hour, on this device only. It also adds what the models said earlier that day and the day before, if you had opened the app then. Enough entries show which models do best at a site, so they can be given more weight.</p>
       <p><b>Confidence</b> per night: high within ~30 h, medium up to ~54 h, low beyond that. It drops a step when the models disagree on cloud (spread &gt;12%), two steps when they disagree strongly (&gt;25%), and one step if fewer than 3 models loaded. "Partial" means the forecast data ends during that night.</p>
       <p><b>Mist/low-cloud risk</b> is added to the verdict only when everything lines up: humidity ≥95%, temperature within 1 °C of the dew point, wind under 2 m/s and a clear sky (so the ground cools). It is deliberately strict, so it should appear rarely.</p>
       <p><b>Data use.</b> A forecast younger than 15 minutes is reused instead of fetched again (↻ forces a refresh); Open-Meteo's free limit is counted per internet address, which mobile users share. If the server doesn't answer, the last saved forecast (up to 3 days old) is shown.</p>
@@ -159,7 +159,7 @@ code{background:#0b0e14;padding:1px 4px;border-radius:4px}
 
 <script>
 "use strict";
-const APP_VERSION="20261227071204";
+const APP_VERSION="20261227191944";
 // self-update: iOS home-screen apps keep old copies; check version.json and reload when it changed
 async function checkUpdate(){
   try{
@@ -384,6 +384,23 @@ function score(c){
 
 // ---------- build ----------
 let loadSeq=0, dataTs=null;
+// remember earlier forecasts (cloud only, next 40 h, ~2 days back) so the sky log can compare them with what was seen
+const triple=v=>[v.ccl,v.ccm,v.cch].map(x=>nn(x)?Math.round(x):null);
+const snapKey=p=>"fc."+(+p.lat).toFixed(2)+","+(+p.lon).toFixed(2);
+function saveSnap(p){
+  try{
+    if(!dataTs||!H.length) return;
+    const L=store.get(snapKey(p),[]).filter(x=>Date.now()-x.ts<42*3600e3);
+    if(L.some(x=>Math.abs(x.ts-dataTs)<2*3600e3)) return;
+    const hs=H.slice(0,41),m={}; for(const o of loadedModels) m[o.key]=hs.map(h=>h.m[o.key]?triple(h.m[o.key]):null);
+    L.push({ts:dataTs,t0:hs[0].t,m}); store.set(snapKey(p),L);
+  }catch(e){}
+}
+function earlier(p,h){   // earlier forecasts for hour h: one from the same day (3-9 h before), one from the day before (10-36 h)
+  const L=store.get(snapKey(p),[]).map(x=>({x,lead:(h.utc-x.ts)/3600e3,i:Math.round((Date.parse(h.t+"Z")-Date.parse(x.t0+"Z"))/3600e3)}));
+  return [[3,9.99,6],[10,36,22]].map(([a,b,c])=>L.filter(o=>o.lead>=a&&o.lead<=b).sort((q,r)=>Math.abs(q.lead-c)-Math.abs(r.lead-c))[0]).filter(Boolean)
+    .map(({x,lead,i})=>{const m={};for(const k in x.m)if(x.m[k][i])m[k]=x.m[k][i];return {lead:Math.round(lead),m}}).filter(o=>Object.keys(o.m).length);
+}
 async function load(force=false){
   const p=presets[cur]; selIdx=null;
   document.getElementById("locname").textContent=p.name;
@@ -409,6 +426,7 @@ async function load(force=false){
   if(seq!==loadSeq) return;            // user switched site meanwhile
   dataTs=stale??Date.now();
   build(ok,aq,stale,p);
+  saveSnap(p);
 }
 function build(ok,aq,stale,p,note){
   loadedModels=ok.map(o=>o.m);
@@ -884,14 +902,15 @@ document.getElementById("btnRed").onclick=()=>{red=!red;store.set("red",red);doc
  document.querySelectorAll("[data-see]").forEach(b=>b.onclick=()=>{
    const now=Date.now(),h=H.reduce((a,x)=>!a||Math.abs(x.utc-now)<Math.abs(a.utc-now)?x:a,null);
    if(!h||Math.abs(h.utc-now)>3600e3){show("No forecast loaded for this hour, not saved");return}
-   const p=presets[cur],m={}; for(const k in h.m){const v=h.m[k];m[k]=[v.ccl,v.ccm,v.cch].map(x=>nn(x)?Math.round(x):null)}
-   const e={t:h.t,site:p.name,see:b.dataset.see,age:dataTs?+((now-dataTs)/3600e3).toFixed(1):null,m};
+   const p=presets[cur],m={}; for(const k in h.m){m[k]=triple(h.m[k])}
+   const e={t:h.t,site:p.name,see:b.dataset.see,age:dataTs?+((now-dataTs)/3600e3).toFixed(1):null,m,prev:earlier(p,h)};
    const L=get().filter(x=>!(x.t===e.t&&x.site===e.site)); L.push(e); store.set("skylog",L);   // one per hour and site
    show(get().some(x=>x.t===e.t&&x.site===e.site&&x.see===e.see)?`Saved: ${e.see}, ${h.t.slice(11)}`:"Could not save on this device");
  });
  document.getElementById("logUndo").onclick=()=>{const L=get();const e=L.pop();store.set("skylog",L);show(e?`Removed: ${e.see}, ${e.t.slice(11)}`:"")};
  document.getElementById("logCopy").onclick=async()=>{const L=get(); if(!L.length){show("Nothing to copy yet");return}
-   const txt="Astro WX sky log (low/mid/high %)\n"+L.map(e=>`${e.t.replace("T"," ")} | ${e.site} | ${e.see} | forecast ${e.age??"?"}h old | `+Object.entries(e.m).map(([k,v])=>k+" "+v.map(x=>x??"-").join("/")).join(", ")).join("\n");
+   const list=m=>Object.entries(m).map(([k,v])=>k+" "+v.map(x=>x??"-").join("/")).join(", ");
+   const txt="Astro WX sky log (low/mid/high %)\n"+L.map(e=>`${e.t.replace("T"," ")} | ${e.site} | ${e.see} | forecast ${e.age??"?"}h old | `+list(e.m)+(e.prev||[]).map(q=>`\n   forecast ${q.lead}h before | `+list(q.m)).join("")).join("\n");
    try{await navigator.clipboard.writeText(txt);show("Copied")}catch(x){show("Copying was blocked by the browser")}};
  show();}
 document.getElementById("btnReload").onclick=()=>load(true);
