@@ -125,7 +125,7 @@ code{background:#0b0e14;padding:1px 4px;border-radius:4px}
       <p><b>Seeing scale.</b> 5 Excellent (&lt;1.2″), 4 Good (1.2–1.7″), 3 Average (1.7–2.3″), 2 Poor (2.3–3″), 1 Bad (&gt;3″). The arcsecond value is the estimated star blur. Typical good nights in Belgium are 3–4.</p>
       <p><b>Transparency (0–100).</b> <code>100 − 0.6·high cloud − 1.2·max(0, RH₂ₘ−70) − 0.3·max(0, RH₇₀₀−60) − 80·AOD</code>. High cloud is penalised because thin cirrus ruins transparency even when the total cloud figure looks low. Low and mid cloud already count in the cloud rows.</p>
       <p><b>Sky log.</b> "What do you see now?" saves your answer next to each model's low/mid/high and total cloud for that hour, on this device only. It also adds what the models said earlier that day and the day before, if you had opened the app then. Enough entries show which models do best at a site, so they can be given more weight.</p>
-      <p><b>Night.</b> The verdict counts hours from the end of civil twilight (sun 6° below the horizon), because planets and double stars don't need full darkness. The Dark times stay astronomical darkness (18°).</p>
+      <p><b>Night.</b> The verdict counts hours from the end of civil twilight (sun 6° below the horizon), because planets, double stars and bright clusters don't need full darkness. The Dark times stay astronomical darkness (18°).</p>
       <p><b>Confidence</b> per night: high within ~30 h, medium up to ~54 h, low beyond that. It drops a step when the models disagree on cloud (spread &gt;12%), two steps when they disagree strongly (&gt;25%), and one step if fewer than 3 models loaded. "Partial" means the forecast data ends during that night.</p>
       <p><b>Mist/low-cloud risk</b> is added to the verdict only when everything lines up: humidity ≥95%, temperature within 1 °C of the dew point, wind under 2 m/s and a clear sky (so the ground cools). It is deliberately strict, so it should appear rarely.</p>
       <p><b>Data use.</b> A forecast younger than 15 minutes is reused instead of fetched again (↻ forces a refresh); Open-Meteo's free limit is counted per internet address, which mobile users share. If the server doesn't answer, the last saved forecast (up to 3 days old) is shown.</p>
@@ -160,7 +160,7 @@ code{background:#0b0e14;padding:1px 4px;border-radius:4px}
 
 <script>
 "use strict";
-const APP_VERSION="20261228185111";
+const APP_VERSION="20261228185249";
 // self-update: iOS home-screen apps keep old copies; check version.json and reload when it changed
 async function checkUpdate(){
   try{
@@ -741,7 +741,7 @@ function renderTonight(){
     if(cloudy.length>=2){vtxt=vtxt.replace(/^Go:/,"Go?:")+` · ${cloudy.length} of ${keys.length} models see cloud`; if(sum(cloudy)*3>=sum(keys)-1e-9) vcls="maybe";}}
   if(best&&night.slice(best.a,best.b+1).some(h=>nn(h.c.cch)&&h.c.cch>=30)) vtxt+=" · thin cirrus possible";
   // clear window entirely outside full darkness
-  if(best&&night.slice(best.a,best.b+1).every(h=>h.sun>-18)) vtxt+=" · twilight: planets & doubles";
+  if(best&&night.slice(best.a,best.b+1).every(h=>h.sun>-18)) vtxt+=" · twilight: planets, doubles & bright clusters";
   // amber without a clear window: point at the clearest stretch, if one stands out
   if(vcls==="maybe"&&!best){
     const ef=night.map(h=>h.c.cceff??h.c.cc??100),lo=Math.min(...ef),k=ef.indexOf(lo);
