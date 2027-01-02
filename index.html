@@ -160,7 +160,7 @@ code{background:#0b0e14;padding:1px 4px;border-radius:4px}
 
 <script>
 "use strict";
-const APP_VERSION="20261228185249";
+const APP_VERSION="20270102114721";
 // self-update: iOS home-screen apps keep old copies; check version.json and reload when it changed
 async function checkUpdate(){
   try{
@@ -747,6 +747,15 @@ function renderTonight(){
     const ef=night.map(h=>h.c.cceff??h.c.cc??100),lo=Math.min(...ef),k=ef.indexOf(lo);
     let a=k,b=k; while(a>0&&ef[a-1]<=lo+10)a--; while(b+1<ef.length&&ef[b+1]<=lo+10)b++;
     if(median(ef)-lo>=15&&b-a+1<=night.length/2) vtxt+=` · best chance ${hhmm(night[a].t)}–${endHH(night[b].t)}`;
+  }
+  // no clear window in the mix, but some models do see one: say so, or the average hides it
+  if(!best&&!vtxt.includes("best chance")){
+    const keys=loadedModels.map(m=>m.key);
+    const isClr=x=>x&&(nn(x.ccl)||nn(x.cc))&&(nn(x.ccl)?Math.max(x.ccl,x.ccm??0,0.5*(x.cch??0)):x.cc)<=20;
+    const cnt=night.map(h=>keys.filter(k=>isClr(h.m[k])).length), top=Math.max(...cnt);
+    if(top>=2){let a=0,b=-1;
+      for(let i=0;i<cnt.length;i++) if(cnt[i]===top){let e=i;while(cnt[e+1]===top)e++;if(e-i>b-a)[a,b]=[i,e];i=e}
+      vtxt+=` · ${top} of ${keys.length} models see a clearing ${a===b?"around "+hhmm(night[a].t):hhmm(night[a].t)+"–"+endHH(night[b].t)}`;}
   }
   // strict mist / low-stratus formation risk: near-saturated, calm, clear (radiative cooling)
   const mistH=night.find(h=>nn(h.c.rh)&&h.c.rh>=95&&nn(h.c.spread)&&h.c.spread<=1&&(h.c.ws??9)<2&&(h.c.cceff??h.c.cc??100)<=30);
